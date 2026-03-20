@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>パチスロ収支管理</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #242836;
+      --accent: #6c5ce7;
+      --accent-light: #a29bfe;
+      --green: #00b894;
+      --red: #e17055;
+      --text: #dfe6e9;
+      --text-dim: #636e72;
+      --border: #2d3142;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .container { max-width: 800px; margin: 0 auto; padding: 16px; }
+
+    /* Header */
+    header {
+      text-align: center;
+      padding: 24px 0 16px;
+    }
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+    header h1 span { color: var(--accent-light); }
+
+    /* Summary Cards */
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+    .card .label { font-size: 0.75rem; color: var(--text-dim); margin-bottom: 4px; }
+    .card .value { font-size: 1.25rem; font-weight: 700; }
+    .card .value.plus { color: var(--green); }
+    .card .value.minus { color: var(--red); }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .tab {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* Form */
+    .form-panel {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .form-panel.hidden { display: none; }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .form-row.full { grid-template-columns: 1fr; }
+    .form-group label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+    }
+    .form-group input:focus {
+      border-color: var(--accent);
+    }
+    .btn-submit {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn-submit:hover { opacity: 0.85; }
+
+    /* Filter */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .filter-bar select, .filter-bar input {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+
+    /* History */
+    .history-panel { margin-bottom: 40px; }
+    .history-panel.hidden { display: none; }
+    .record {
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+    .record .left { flex: 1; }
+    .record .date { font-size: 0.75rem; color: var(--text-dim); }
+    .record .hall { font-size: 0.85rem; margin-top: 2px; }
+    .record .machine { font-size: 0.75rem; color: var(--accent-light); margin-top: 2px; }
+    .record .right { text-align: right; }
+    .record .profit {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+    .record .detail { font-size: 0.7rem; color: var(--text-dim); margin-top: 2px; }
+    .record .delete-btn {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 0.8rem;
+      padding: 4px;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .record:hover .delete-btn { opacity: 1; }
+    .record .delete-btn:hover { color: var(--red); }
+
+    /* Stats Panel */
+    .stats-panel { margin-bottom: 40px; }
+    .stats-panel.hidden { display: none; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .stat-card .label { font-size: 0.75rem; color: var(--text-dim); margin-bottom: 4px; }
+    .stat-card .value { font-size: 1.1rem; font-weight: 700; }
+
+    /* Chart */
+    .chart-container {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      overflow-x: auto;
+    }
+    .chart-container canvas { width: 100%; height: 200px; }
+
+    /* Export */
+    .export-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .btn-export {
+      padding: 8px 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .btn-export:hover { border-color: var(--accent); }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-dim);
+    }
+
+    @media (max-width: 480px) {
+      .summary { grid-template-columns: 1fr; }
+      .form-row { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1><span>PACHISLOT</span> 収支管理</h1>
+    </header>
+
+    <!-- Summary -->
+    <div class="summary">
+      <div class="card">
+        <div class="label">総収支</div>
+        <div class="value" id="totalProfit">¥0</div>
+      </div>
+      <div class="card">
+        <div class="label">稼働回数</div>
+        <div class="value" id="totalSessions">0回</div>
+      </div>
+      <div class="card">
+        <div class="label">勝率</div>
+        <div class="value" id="winRate">0%</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" data-tab="input">記録する</button>
+      <button class="tab" data-tab="history">履歴</button>
+      <button class="tab" data-tab="stats">統計</button>
+    </div>
+
+    <!-- Input Form -->
+    <div class="form-panel" id="panel-input">
+      <div class="form-row">
+        <div class="form-group">
+          <label>日付</label>
+          <input type="date" id="inputDate">
+        </div>
+        <div class="form-group">
+          <label>ホール名</label>
+          <input type="text" id="inputHall" placeholder="例: マルハン新宿" list="hallList">
+          <datalist id="hallList"></datalist>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>機種名</label>
+          <input type="text" id="inputMachine" placeholder="例: 押忍!番長4" list="machineList">
+          <datalist id="machineList"></datalist>
+        </div>
+        <div class="form-group">
+          <label>台番号</label>
+          <input type="text" id="inputSeatNo" placeholder="例: 123">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>投資額 (円)</label>
+          <input type="number" id="inputInvest" placeholder="0" step="1000" min="0">
+        </div>
+        <div class="form-group">
+          <label>回収額 (円)</label>
+          <input type="number" id="inputReturn" placeholder="0" step="1000" min="0">
+        </div>
+      </div>
+      <div class="form-row full">
+        <div class="form-group">
+          <label>メモ</label>
+          <input type="text" id="inputMemo" placeholder="例: 天井到達、設定6確定演出">
+        </div>
+      </div>
+      <button class="btn-submit" id="btnSubmit">記録を追加</button>
+    </div>
+
+    <!-- History -->
+    <div class="history-panel hidden" id="panel-history">
+      <div class="filter-bar">
+        <select id="filterMonth">
+          <option value="">全期間</option>
+        </select>
+        <select id="filterHall">
+          <option value="">全ホール</option>
+        </select>
+        <select id="filterMachine">
+          <option value="">全機種</option>
+        </select>
+      </div>
+      <div id="historyList"></div>
+      <div class="export-bar">
+        <button class="btn-export" id="btnExportCSV">CSV出力</button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-panel hidden" id="panel-stats">
+      <div class="chart-container">
+        <canvas id="profitChart"></canvas>
+      </div>
+      <div class="stats-grid" id="statsGrid"></div>
+      <h3 style="margin: 20px 0 12px; font-size: 0.9rem; color: var(--text-dim);">機種別収支</h3>
+      <div id="machineStats"></div>
+      <h3 style="margin: 20px 0 12px; font-size: 0.9rem; color: var(--text-dim);">ホール別収支</h3>
+      <div id="hallStats"></div>
+    </div>
+  </div>
+
+  <script>
+    // --- Data Management ---
+    const STORAGE_KEY = 'pachislot_records';
+
+    function loadRecords() {
+      const data = localStorage.getItem(STORAGE_KEY);
+      return data ? JSON.parse(data) : [];
+    }
+
+    function saveRecords(records) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    function generateId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    // --- Format ---
+    function formatYen(amount) {
+      const prefix = amount >= 0 ? '+' : '';
+      return prefix + '¥' + Math.abs(amount).toLocaleString();
+    }
+
+    function profitClass(amount) {
+      return amount >= 0 ? 'plus' : 'minus';
+    }
+
+    // --- Tab Control ---
+    const tabs = document.querySelectorAll('.tab');
+    const panels = {
+      input: document.getElementById('panel-input'),
+      history: document.getElementById('panel-history'),
+      stats: document.getElementById('panel-stats'),
+    };
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        tabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        Object.values(panels).forEach(p => p.classList.add('hidden'));
+        panels[tab.dataset.tab].classList.remove('hidden');
+        if (tab.dataset.tab === 'history') renderHistory();
+        if (tab.dataset.tab === 'stats') renderStats();
+      });
+    });
+
+    // --- Form ---
+    const inputDate = document.getElementById('inputDate');
+    inputDate.value = new Date().toISOString().slice(0, 10);
+
+    document.getElementById('btnSubmit').addEventListener('click', () => {
+      const invest = parseInt(document.getElementById('inputInvest').value) || 0;
+      const ret = parseInt(document.getElementById('inputReturn').value) || 0;
+      const hall = document.getElementById('inputHall').value.trim();
+      const machine = document.getElementById('inputMachine').value.trim();
+
+      if (!hall || !machine) {
+        alert('ホール名と機種名を入力してください');
+        return;
+      }
+      if (invest === 0 && ret === 0) {
+        alert('投資額または回収額を入力してください');
+        return;
+      }
+
+      const record = {
+        id: generateId(),
+        date: inputDate.value,
+        hall,
+        machine,
+        seatNo: document.getElementById('inputSeatNo').value.trim(),
+        invest,
+        return: ret,
+        profit: ret - invest,
+        memo: document.getElementById('inputMemo').value.trim(),
+      };
+
+      const records = loadRecords();
+      records.unshift(record);
+      saveRecords(records);
+
+      // Reset form
+      document.getElementById('inputInvest').value = '';
+      document.getElementById('inputReturn').value = '';
+      document.getElementById('inputSeatNo').value = '';
+      document.getElementById('inputMemo').value = '';
+
+      updateSummary();
+      updateDataLists();
+      alert('記録を追加しました！');
+    });
+
+    // --- Summary ---
+    function updateSummary() {
+      const records = loadRecords();
+      const total = records.reduce((s, r) => s + r.profit, 0);
+      const wins = records.filter(r => r.profit > 0).length;
+      const rate = records.length > 0 ? Math.round((wins / records.length) * 100) : 0;
+
+      const el = document.getElementById('totalProfit');
+      el.textContent = formatYen(total);
+      el.className = 'value ' + profitClass(total);
+
+      document.getElementById('totalSessions').textContent = records.length + '回';
+      document.getElementById('winRate').textContent = rate + '%';
+    }
+
+    // --- Datalists (autocomplete) ---
+    function updateDataLists() {
+      const records = loadRecords();
+      const halls = [...new Set(records.map(r => r.hall))];
+      const machines = [...new Set(records.map(r => r.machine))];
+
+      document.getElementById('hallList').innerHTML = halls.map(h => `<option value="${h}">`).join('');
+      document.getElementById('machineList').innerHTML = machines.map(m => `<option value="${m}">`).join('');
+    }
+
+    // --- History ---
+    function renderHistory() {
+      const records = loadRecords();
+      const filterMonth = document.getElementById('filterMonth').value;
+      const filterHall = document.getElementById('filterHall').value;
+      const filterMachine = document.getElementById('filterMachine').value;
+
+      // Populate filter options
+      const months = [...new Set(records.map(r => r.date.slice(0, 7)))].sort().reverse();
+      const halls = [...new Set(records.map(r => r.hall))].sort();
+      const machines = [...new Set(records.map(r => r.machine))].sort();
+
+      const monthSelect = document.getElementById('filterMonth');
+      const currentMonth = monthSelect.value;
+      monthSelect.innerHTML = '<option value="">全期間</option>' +
+        months.map(m => `<option value="${m}" ${m === currentMonth ? 'selected' : ''}>${m}</option>`).join('');
+
+      const hallSelect = document.getElementById('filterHall');
+      const currentHall = hallSelect.value;
+      hallSelect.innerHTML = '<option value="">全ホール</option>' +
+        halls.map(h => `<option value="${h}" ${h === currentHall ? 'selected' : ''}>${h}</option>`).join('');
+
+      const machineSelect = document.getElementById('filterMachine');
+      const currentMachine = machineSelect.value;
+      machineSelect.innerHTML = '<option value="">全機種</option>' +
+        machines.map(m => `<option value="${m}" ${m === currentMachine ? 'selected' : ''}>${m}</option>`).join('');
+
+      // Filter
+      let filtered = records;
+      if (filterMonth) filtered = filtered.filter(r => r.date.startsWith(filterMonth));
+      if (filterHall) filtered = filtered.filter(r => r.hall === filterHall);
+      if (filterMachine) filtered = filtered.filter(r => r.machine === filterMachine);
+
+      // Sort by date descending
+      filtered.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+
+      const list = document.getElementById('historyList');
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="empty-state">記録がありません</div>';
+        return;
+      }
+
+      list.innerHTML = filtered.map(r => `
+        <div class="record">
+          <div class="left">
+            <div class="date">${r.date}${r.seatNo ? ' / 台番号: ' + r.seatNo : ''}</div>
+            <div class="hall">${r.hall}</div>
+            <div class="machine">${r.machine}</div>
+            ${r.memo ? `<div class="date" style="margin-top:4px">${r.memo}</div>` : ''}
+          </div>
+          <div class="right">
+            <div class="profit ${profitClass(r.profit)}">${formatYen(r.profit)}</div>
+            <div class="detail">投資 ¥${r.invest.toLocaleString()} / 回収 ¥${r.return.toLocaleString()}</div>
+          </div>
+          <button class="delete-btn" onclick="deleteRecord('${r.id}')" title="削除">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function deleteRecord(id) {
+      if (!confirm('この記録を削除しますか？')) return;
+      const records = loadRecords().filter(r => r.id !== id);
+      saveRecords(records);
+      updateSummary();
+      renderHistory();
+    }
+
+    // Filter change events
+    ['filterMonth', 'filterHall', 'filterMachine'].forEach(id => {
+      document.getElementById(id).addEventListener('change', renderHistory);
+    });
+
+    // --- CSV Export ---
+    document.getElementById('btnExportCSV').addEventListener('click', () => {
+      const records = loadRecords();
+      if (records.length === 0) { alert('データがありません'); return; }
+
+      const header = '日付,ホール,機種,台番号,投資額,回収額,収支,メモ';
+      const rows = records.map(r =>
+        `${r.date},${r.hall},${r.machine},${r.seatNo || ''},${r.invest},${r.return},${r.profit},"${r.memo || ''}"`
+      );
+      const csv = '\uFEFF' + header + '\n' + rows.join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pachislot_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // --- Stats ---
+    function renderStats() {
+      const records = loadRecords();
+      if (records.length === 0) {
+        document.getElementById('statsGrid').innerHTML = '<div class="empty-state" style="grid-column:1/-1">データがありません</div>';
+        document.getElementById('machineStats').innerHTML = '';
+        document.getElementById('hallStats').innerHTML = '';
+        return;
+      }
+
+      const totalProfit = records.reduce((s, r) => s + r.profit, 0);
+      const totalInvest = records.reduce((s, r) => s + r.invest, 0);
+      const totalReturn = records.reduce((s, r) => s + r.return, 0);
+      const wins = records.filter(r => r.profit > 0).length;
+      const avgProfit = Math.round(totalProfit / records.length);
+      const maxWin = Math.max(...records.map(r => r.profit));
+      const maxLoss = Math.min(...records.map(r => r.profit));
+      const avgInvest = Math.round(totalInvest / records.length);
+
+      // Monthly average
+      const months = [...new Set(records.map(r => r.date.slice(0, 7)))];
+      const monthlyAvg = months.length > 0 ? Math.round(totalProfit / months.length) : 0;
+
+      const statsData = [
+        { label: '総投資額', value: '¥' + totalInvest.toLocaleString() },
+        { label: '総回収額', value: '¥' + totalReturn.toLocaleString() },
+        { label: '平均収支/回', value: formatYen(avgProfit), cls: profitClass(avgProfit) },
+        { label: '月平均収支', value: formatYen(monthlyAvg), cls: profitClass(monthlyAvg) },
+        { label: '最大勝ち', value: formatYen(maxWin), cls: 'plus' },
+        { label: '最大負け', value: formatYen(maxLoss), cls: 'minus' },
+        { label: '平均投資額', value: '¥' + avgInvest.toLocaleString() },
+        { label: '勝敗', value: `${wins}勝 ${records.length - wins}敗` },
+      ];
+
+      document.getElementById('statsGrid').innerHTML = statsData.map(s => `
+        <div class="stat-card">
+          <div class="label">${s.label}</div>
+          <div class="value ${s.cls || ''}">${s.value}</div>
+        </div>
+      `).join('');
+
+      // Machine stats
+      renderGroupStats('machineStats', records, 'machine');
+      renderGroupStats('hallStats', records, 'hall');
+
+      // Chart
+      drawChart(records);
+    }
+
+    function renderGroupStats(containerId, records, key) {
+      const groups = {};
+      records.forEach(r => {
+        if (!groups[r[key]]) groups[r[key]] = { count: 0, profit: 0 };
+        groups[r[key]].count++;
+        groups[r[key]].profit += r.profit;
+      });
+
+      const sorted = Object.entries(groups).sort((a, b) => b[1].profit - a[1].profit);
+      document.getElementById(containerId).innerHTML = sorted.map(([name, data]) => `
+        <div class="record">
+          <div class="left">
+            <div class="hall">${name}</div>
+            <div class="date">${data.count}回稼働 / 平均 ${formatYen(Math.round(data.profit / data.count))}</div>
+          </div>
+          <div class="right">
+            <div class="profit ${profitClass(data.profit)}">${formatYen(data.profit)}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // --- Simple Canvas Chart (cumulative profit) ---
+    function drawChart(records) {
+      const canvas = document.getElementById('profitChart');
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+
+      canvas.width = canvas.offsetWidth * dpr;
+      canvas.height = 200 * dpr;
+      ctx.scale(dpr, dpr);
+
+      const w = canvas.offsetWidth;
+      const h = 200;
+      ctx.clearRect(0, 0, w, h);
+
+      // Sort by date ascending
+      const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date));
+      const cumulative = [];
+      let sum = 0;
+      sorted.forEach(r => {
+        sum += r.profit;
+        cumulative.push(sum);
+      });
+
+      if (cumulative.length < 2) {
+        ctx.fillStyle = '#636e72';
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('2件以上のデータでグラフを表示', w / 2, h / 2);
+        return;
+      }
+
+      const padding = { top: 20, bottom: 30, left: 60, right: 20 };
+      const chartW = w - padding.left - padding.right;
+      const chartH = h - padding.top - padding.bottom;
+
+      const maxVal = Math.max(...cumulative, 0);
+      const minVal = Math.min(...cumulative, 0);
+      const range = maxVal - minVal || 1;
+
+      function x(i) { return padding.left + (i / (cumulative.length - 1)) * chartW; }
+      function y(v) { return padding.top + (1 - (v - minVal) / range) * chartH; }
+
+      // Grid & zero line
+      ctx.strokeStyle = '#2d3142';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padding.left, y(0));
+      ctx.lineTo(w - padding.right, y(0));
+      ctx.stroke();
+
+      // Y-axis labels
+      ctx.fillStyle = '#636e72';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'right';
+      const steps = 4;
+      for (let i = 0; i <= steps; i++) {
+        const val = minVal + (range * i) / steps;
+        const yPos = y(val);
+        ctx.fillText((val / 10000).toFixed(1) + '万', padding.left - 8, yPos + 4);
+        ctx.strokeStyle = '#1e2130';
+        ctx.beginPath();
+        ctx.moveTo(padding.left, yPos);
+        ctx.lineTo(w - padding.right, yPos);
+        ctx.stroke();
+      }
+
+      // Line
+      ctx.beginPath();
+      ctx.strokeStyle = cumulative[cumulative.length - 1] >= 0 ? '#00b894' : '#e17055';
+      ctx.lineWidth = 2;
+      cumulative.forEach((v, i) => {
+        if (i === 0) ctx.moveTo(x(i), y(v));
+        else ctx.lineTo(x(i), y(v));
+      });
+      ctx.stroke();
+
+      // Fill area
+      ctx.globalAlpha = 0.1;
+      ctx.fillStyle = cumulative[cumulative.length - 1] >= 0 ? '#00b894' : '#e17055';
+      ctx.lineTo(x(cumulative.length - 1), y(0));
+      ctx.lineTo(x(0), y(0));
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Dots
+      ctx.fillStyle = cumulative[cumulative.length - 1] >= 0 ? '#00b894' : '#e17055';
+      cumulative.forEach((v, i) => {
+        ctx.beginPath();
+        ctx.arc(x(i), y(v), 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Label
+      ctx.fillStyle = '#636e72';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('累計収支推移', w / 2, h - 4);
+    }
+
+    // --- Init ---
+    updateSummary();
+    updateDataLists();
+  </script>
+</body>
+</html>
